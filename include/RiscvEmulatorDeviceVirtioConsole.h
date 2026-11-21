@@ -23,9 +23,15 @@ SPDX-License-Identifier: Apache-2.0
 // virtio-mmio identity value.
 #define VIRTIO_MMIO_DEVICE_ID_CONSOLE 3
 
+// Feature bits. F_SIZE makes the cols/rows config fields valid.
+#define VIRTIO_CONSOLE_F_SIZE 0
+
 // Console queue indexes.
 #define VIRTIO_CONSOLE_QUEUE_RX 0
 #define VIRTIO_CONSOLE_QUEUE_TX 1
+
+// Config space: struct virtio_console_config { __virtio16 cols; __virtio16 rows; }.
+#define VIRTIO_CONSOLE_CONFIG_SIZE 4
 
 // RX FIFO size in bytes.
 #ifndef VIRTIO_CONSOLE_RX_FIFO_SIZE
@@ -53,6 +59,7 @@ SPDX-License-Identifier: Apache-2.0
  */
 typedef struct {
     virtio_mmio_t mmio;
+    uint8_t config[VIRTIO_CONSOLE_CONFIG_SIZE];
     uint8_t rx_fifo[VIRTIO_CONSOLE_RX_FIFO_SIZE];
     uint8_t rx_read;
     uint8_t rx_write;
@@ -65,7 +72,28 @@ typedef struct {
  */
 static inline void virtio_console_init(virtio_console_t *dev, uint32_t base, uint32_t size, uint8_t *guest_memory, uint32_t memory_base, uint32_t memory_size) {
     memset(dev, 0, sizeof(*dev));
-    virtio_mmio_init(&dev->mmio, base, size, guest_memory, memory_base, memory_size, VIRTIO_MMIO_DEVICE_ID_CONSOLE, 0, 0, 2, NULL, 0);
+    virtio_mmio_init(&dev->mmio, base, size, guest_memory, memory_base, memory_size, VIRTIO_MMIO_DEVICE_ID_CONSOLE, 0, 1u << VIRTIO_CONSOLE_F_SIZE, 2, dev->config, sizeof(dev->config));
+}
+
+/**
+ * Publishes the host terminal size through the config space and notifies the
+ * guest with a config-change interrupt. Repeated calls with the same size are
+ * ignored so a burst of SIGWINCH events does not raise spurious interrupts.
+ */
+static inline void virtio_console_set_size(virtio_console_t *dev, uint16_t cols, uint16_t rows) {
+    uint8_t config[VIRTIO_CONSOLE_CONFIG_SIZE] = {
+        (uint8_t)(cols & 0xFFu),
+        (uint8_t)(cols >> 8),
+        (uint8_t)(rows & 0xFFu),
+        (uint8_t)(rows >> 8),
+    };
+
+    if (memcmp(dev->config, config, sizeof(config)) == 0) {
+        return;
+    }
+
+    memcpy(dev->config, config, sizeof(config));
+    dev->mmio.interrupt_status |= VIRTIO_MMIO_INTERRUPT_CONFIG;
 }
 
 /**
@@ -231,7 +259,7 @@ static inline void virtio_console_process(virtio_console_t *dev, uint32_t queue_
 }
 
 /**
- * Returns true when the device has a used-ring interrupt pending.
+ * Returns true when the device has a used-ring or config-change interrupt pending.
  */
 static inline bool virtio_console_irq_pending(const virtio_console_t *dev) {
     return virtio_mmio_irq_pending(&dev->mmio);

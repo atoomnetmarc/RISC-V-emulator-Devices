@@ -145,11 +145,14 @@ virtio_console_init(&console, 0x10002000, 0x1000, guest_memory, 0x80000000, gues
 static inline void RiscvDevicesConsoleReceive(uint8_t byte) {
     virtio_console_rx_push(&console, byte);
 }
+
+// Call when the host terminal resizes; raises a config-change interrupt.
+virtio_console_set_size(&console, cols, rows);
 ```
 
 The board defines `RVE_DEV_VIRTIO_CONSOLE_TX(buffer, length)` to write console output to the host. The hook receives a pointer into guest RAM and must not modify the buffer.
 
-See [docs/virtio_console.md](docs/virtio_console.md) for the shared transport, both queues and the RX FIFO.
+See [docs/virtio_console.md](docs/virtio_console.md) for the shared transport, both queues, the RX FIFO and the F_SIZE config space.
 
 The virtio-net is a plain instance. Initialize it with `virtio_net_init`, pass the MAC address, push host frames into the receiveq and bridge the interrupt line:
 

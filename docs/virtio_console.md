@@ -61,20 +61,20 @@ The transport exposes these functions:
 | `virtio_mmio_guest_read`   | Reads bytes from guest RAM.                                    |
 | `virtio_mmio_guest_write`  | Writes bytes to guest RAM.                                     |
 | `virtio_mmio_add_used`     | Adds one entry to the used ring and sets the interrupt status. |
-| `virtio_mmio_irq_pending`  | Returns true when the used-ring interrupt is pending.          |
+| `virtio_mmio_irq_pending`  | Returns true when a used-ring or config-change interrupt is pending. |
 
 The transport has no function pointers. `virtio_mmio_write` returns the notified queue index through an out-parameter. The device wrapper dispatches with a `switch`.
 
 ## Console device
 
-The console reports device ID 3 and no feature bits. Without `VIRTIO_CONSOLE_F_MULTIPORT` the driver uses one port and two queues.
+The console reports device ID 3 and the `VIRTIO_CONSOLE_F_SIZE` feature bit. Without `VIRTIO_CONSOLE_F_MULTIPORT` the driver uses one port and two queues.
 
 | Queue | Direction       | Purpose                                      |
 | :---- | :-------------- | :------------------------------------------- |
 | 0     | device to guest | Console input. The driver pre-fills buffers. |
 | 1     | guest to device | Console output.                              |
 
-The config space is unused because the model offers no features. Reads return zero.
+The config space holds `struct virtio_console_config { __virtio16 cols; __virtio16 rows; }` in little-endian order. It is valid because `VIRTIO_CONSOLE_F_SIZE` is advertised.
 
 ### Output path
 
@@ -92,6 +92,12 @@ After a push, and on a queue 0 notification, the device drains the FIFO into the
 
 The FIFO size is `VIRTIO_CONSOLE_RX_FIFO_SIZE`, default 16 bytes.
 
+### Terminal size
+
+`virtio_console_set_size(dev, cols, rows)` writes the little-endian `cols` and `rows` values into the config space and sets the config-change bit in the interrupt status. The board must bridge the interrupt to the PLIC; `virtio_console_irq_pending` reports both used-ring and config-change interrupts. Repeated calls with the same size are ignored.
+
+The guest driver reads the config space at probe time and on every config-change interrupt, then calls `hvc_resize()` so the tty winsize follows the host terminal. This is the legacy single-port resize path from the virtio specification; the multiport control-queue `VIRTIO_CONSOLE_RESIZE` event is not implemented.
+
 ## Host hook
 
 The board defines the hook before including the umbrella header.
@@ -107,11 +113,12 @@ The default hook discards the buffer.
 | Function                     | Purpose                                                   |
 | :--------------------------- | :-------------------------------------------------------- |
 | `virtio_console_init`        | Initializes the console and the shared transport.         |
+| `virtio_console_set_size`    | Publishes cols/rows and raises a config-change interrupt. |
 | `virtio_console_read`        | Reads a transport register or the config space.           |
 | `virtio_console_write`       | Writes a transport register and processes a queue notify. |
 | `virtio_console_process`     | Processes one queue.                                      |
 | `virtio_console_rx_push`     | Pushes one input byte into the RX FIFO and drains it.     |
-| `virtio_console_irq_pending` | Returns true when the used-ring interrupt is pending.     |
+| `virtio_console_irq_pending` | Returns true when a used-ring or config-change interrupt is pending. |
 
 ## Kernel integration
 

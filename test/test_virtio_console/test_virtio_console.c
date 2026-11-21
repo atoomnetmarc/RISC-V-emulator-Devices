@@ -135,7 +135,7 @@ void test_identity(void) {
     TEST_ASSERT_EQUAL_UINT32(VIRTIO_MMIO_VERSION, read32(VIRTIO_MMIO_VERSION_OFFSET));
     TEST_ASSERT_EQUAL_UINT32(VIRTIO_MMIO_DEVICE_ID_CONSOLE, read32(VIRTIO_MMIO_DEVICE_ID_OFFSET));
     TEST_ASSERT_EQUAL_UINT32(0, read32(VIRTIO_MMIO_VENDOR_ID_OFFSET));
-    TEST_ASSERT_EQUAL_UINT32(0, read32(VIRTIO_MMIO_HOST_FEATURES_OFFSET));
+    TEST_ASSERT_EQUAL_UINT32(1u << VIRTIO_CONSOLE_F_SIZE, read32(VIRTIO_MMIO_HOST_FEATURES_OFFSET));
 }
 
 // The maximum queue size is reported for both queues.
@@ -156,9 +156,27 @@ void test_queue_pfn(void) {
     TEST_ASSERT_EQUAL_UINT32(DESC1 >> 12, read32(VIRTIO_MMIO_QUEUE_PFN_OFFSET));
 }
 
-// The config space reads as zero because the console offers no features.
-void test_config_zero(void) {
+// F_SIZE publishes cols/rows in the config space and raises a config interrupt.
+void test_config_size(void) {
     TEST_ASSERT_EQUAL_UINT32(0, read32(VIRTIO_MMIO_CONFIG_OFFSET));
+    TEST_ASSERT_FALSE(virtio_console_irq_pending(&dev));
+
+    virtio_console_set_size(&dev, 132, 43);
+
+    TEST_ASSERT_EQUAL_UINT32(132u | (43u << 16), read32(VIRTIO_MMIO_CONFIG_OFFSET));
+    TEST_ASSERT_TRUE(virtio_console_irq_pending(&dev));
+    TEST_ASSERT_EQUAL_UINT32(VIRTIO_MMIO_INTERRUPT_CONFIG, read32(VIRTIO_MMIO_INTERRUPT_STATUS_OFFSET));
+
+    // Repeating the same size must not raise another interrupt.
+    write32(VIRTIO_MMIO_INTERRUPT_ACK_OFFSET, VIRTIO_MMIO_INTERRUPT_CONFIG);
+    TEST_ASSERT_FALSE(virtio_console_irq_pending(&dev));
+    virtio_console_set_size(&dev, 132, 43);
+    TEST_ASSERT_FALSE(virtio_console_irq_pending(&dev));
+
+    // A different size raises the config interrupt again.
+    virtio_console_set_size(&dev, 100, 30);
+    TEST_ASSERT_EQUAL_UINT32(100u | (30u << 16), read32(VIRTIO_MMIO_CONFIG_OFFSET));
+    TEST_ASSERT_TRUE(virtio_console_irq_pending(&dev));
 }
 
 // An output chain calls the host hook for every descriptor.
@@ -286,7 +304,7 @@ int main(void) {
     RUN_TEST(test_identity);
     RUN_TEST(test_queue_num_max);
     RUN_TEST(test_queue_pfn);
-    RUN_TEST(test_config_zero);
+    RUN_TEST(test_config_size);
     RUN_TEST(test_output);
     RUN_TEST(test_input);
     RUN_TEST(test_input_immediate);

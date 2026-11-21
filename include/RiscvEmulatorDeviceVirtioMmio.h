@@ -37,6 +37,10 @@ SPDX-License-Identifier: Apache-2.0
 #define VIRTIO_MMIO_MAGIC_VALUE 0x74726976
 #define VIRTIO_MMIO_VERSION     1
 
+// Interrupt status bits: used-ring notification and device configuration change.
+#define VIRTIO_MMIO_INTERRUPT_USED_RING 1u
+#define VIRTIO_MMIO_INTERRUPT_CONFIG    2u
+
 // Descriptor flags.
 #define VIRTQ_DESC_F_NEXT  1
 #define VIRTQ_DESC_F_WRITE 2
@@ -250,15 +254,15 @@ static inline bool virtio_mmio_add_used(virtio_mmio_t *dev, uint32_t queue_index
         return false;
     }
 
-    dev->interrupt_status |= 1u;
+    dev->interrupt_status |= VIRTIO_MMIO_INTERRUPT_USED_RING;
     return true;
 }
 
 /**
- * Returns true when the device has a used-ring interrupt pending.
+ * Returns true when the device has a used-ring or config-change interrupt pending.
  */
 static inline bool virtio_mmio_irq_pending(const virtio_mmio_t *dev) {
-    return (dev->interrupt_status & 1u) != 0;
+    return (dev->interrupt_status & (VIRTIO_MMIO_INTERRUPT_USED_RING | VIRTIO_MMIO_INTERRUPT_CONFIG)) != 0;
 }
 
 /**
