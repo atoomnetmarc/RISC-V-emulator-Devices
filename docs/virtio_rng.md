@@ -111,7 +111,7 @@ The guest needs these kernel options:
 
 ## Acceptance criteria
 
-- U-Boot no longer prints `No RNG device` during boot.
+- U-Boot does not print `No RNG device` during boot.
 - U-Boot `rng list` reports a virtio-rng device and `rng 0 16` prints 16 bytes.
 - Linux registers `virtio_rng.0` as a hardware random number generator.
 

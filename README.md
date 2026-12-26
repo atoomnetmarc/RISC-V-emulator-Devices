@@ -1,12 +1,12 @@
-# Status
-
-The CLINT, 16550 UART, SYSCON, PLIC, virtio-blk, virtio-console, virtio-net, virtio-rng and goldfish RTC models are implemented. The host unit tests exercise each model.
-
 # Description
 
-This is a library of reusable RISC-V platform device models for the [RISC-V-emulator](https://github.com/atoomnetmarc/RISC-V-emulator) family. It provides the memory-mapped devices that a board needs for a Linux console, without pulling platform code into the ISA core or duplicating it in every board port.
+This is a library of reusable RISC-V platform device models for the [RISC-V-emulator](https://github.com/atoomnetmarc/RISC-V-emulator) family. It provides the memory-mapped devices that a board needs for a Linux console. The ISA core stays free of platform code, and the board ports do not need their own copies.
 
 The library is header-only. All device functions are `static inline`; there are no function pointers and no dynamic allocation. It targets the same environments as the core: 8-bit AVR, 32-bit SAM and native. The host unit tests run on native.
+
+# Status
+
+All devices in the table below are implemented and have host unit tests.
 
 # Devices
 

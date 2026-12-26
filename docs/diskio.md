@@ -173,11 +173,11 @@ Each model has a switch (`RVE_DEV_VIRTIO_BLK`, `RVE_DEV_PLIC`) so a board can le
 
 The native board adds the two ranges to `RiscvDevicesLoad` and `RiscvDevicesStore`, initializes the instances, and bridges the PLIC line into `mip.MEIP` in `RiscvDevicesTick`. The board opens the disk file, checks that its size is a multiple of 512 bytes, and passes the sector count to `virtio_blk_init`.
 
-The emulator command line gains a disk option, for example `-D <file>`, next to the existing `-b <dtb>` option. The option opens the file read/write and attaches it to the virtio-blk device.
+The emulator option `-D <file>` opens the disk file for reading and writing and attaches it to the virtio-blk device.
 
 ## Kernel configuration
 
-The kernel configuration adds the block layer, the virtio block driver and the ext4 filesystem. The virtio-mmio and PLIC drivers are already enabled.
+The kernel needs these options for the block layer, the virtio block driver and the ext4 filesystem, in addition to the virtio-mmio and PLIC drivers:
 
 | Option                     | Value |
 | :------------------------- | :---- |
@@ -218,7 +218,7 @@ The `0x02` phandle is the existing CPU-INTC node. The `0x0b` value is the machin
 
 ## Buildroot
 
-The root filesystem comes from the Buildroot `rootfs.ext4`. The disk image is assembled on the host: a GPT partition table with a 32M ext4 boot partition at 1M and the 16M rootfs at 33M. The boot partition holds the Linux `Image` and the DTB.
+The root filesystem comes from the Buildroot `rootfs.ext4`. The host puts it in a disk image with a GPT partition table and one ext4 partition at 1M. That partition also holds the Linux `Image` and the DTB in `/boot`. See [the disk design](../../RISC-V-emulator-Linux/docs/disk-root.md) for the details.
 
 The kernel command line is `root=PARTUUID=<fixed> rw rootfstype=ext4`. The kernel mounts the rootfs partition by its GPT partition UUID.
 
@@ -227,7 +227,7 @@ The kernel command line is `root=PARTUUID=<fixed> rw rootfstype=ext4`. The kerne
 - Unity unit tests for the PLIC: priority, pending, enable, threshold, claim and complete.
 - Unity unit tests for virtio-blk: magic, version, device ID, feature negotiation, queue setup, a read request, a write request and the interrupt status.
 - Boot the disk image, write a file in `/`, reboot and verify that the file survives.
-- Verify that U-Boot loads the `Image` and the DTB from the boot partition.
+- Verify that U-Boot loads the `Image` and the DTB from `/boot` on the disk partition.
 
 ## Acceptance criteria
 
