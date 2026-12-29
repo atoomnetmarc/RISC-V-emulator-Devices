@@ -26,7 +26,7 @@ A 32-bit read of the low `mtime` word latches the high word. A 32-bit read of th
 
 `mtimecmp` accepts 32-bit writes to each half immediately and 8-byte writes. This matches the Linux write sequence: high word to `0xFFFFFFFF`, low word, high word.
 
-`msip` is a 32-bit register. A non-zero value makes `clint_software_pending` true; a zero value clears it.
+`msip` is a 32-bit register. Bits 31-1 read as zero. When bit 0 is 1, `clint_software_pending` returns true; when it is 0, it returns false.
 
 ## Pending interrupts
 

@@ -129,6 +129,7 @@ static inline bool clint_write(clint_t *clint, uint32_t address, const void *sou
 
     if (offset == CLINT_MSIP_OFFSET && length == sizeof(uint32_t)) {
         memcpy(&clint->msip, source, sizeof(clint->msip));
+        clint->msip &= 1; // Bits 31-1 read as zero.
         return true;
     }
 

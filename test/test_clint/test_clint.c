@@ -48,7 +48,7 @@ static uint64_t read64(uint32_t offset) {
     return value;
 }
 
-// A non-zero msip makes the software interrupt pending; zero clears it.
+// Bit 0 of msip makes the software interrupt pending; zero clears it.
 void test_msip_set_clear(void) {
     write32(CLINT_MSIP_OFFSET, 1);
     TEST_ASSERT_TRUE(clint_software_pending(&clint));
@@ -56,10 +56,13 @@ void test_msip_set_clear(void) {
     TEST_ASSERT_FALSE(clint_software_pending(&clint));
 }
 
-// Any non-zero msip value makes the software interrupt pending.
-void test_msip_nonzero(void) {
+// Only bit 0 of msip is writable; bits 31-1 read as zero.
+void test_msip_upper_bits(void) {
     write32(CLINT_MSIP_OFFSET, 0xFFFFFFFF);
+    TEST_ASSERT_EQUAL_HEX32(1, read32(CLINT_MSIP_OFFSET));
     TEST_ASSERT_TRUE(clint_software_pending(&clint));
+    write32(CLINT_MSIP_OFFSET, 0xFFFFFFFE);
+    TEST_ASSERT_FALSE(clint_software_pending(&clint));
 }
 
 // The timer is pending when mtime reaches mtimecmp.
@@ -142,7 +145,7 @@ void test_unimplemented_reads_zero(void) {
 int main(void) {
     UNITY_BEGIN();
     RUN_TEST(test_msip_set_clear);
-    RUN_TEST(test_msip_nonzero);
+    RUN_TEST(test_msip_upper_bits);
     RUN_TEST(test_mtimecmp_compare);
     RUN_TEST(test_mtimecmp_reset_not_pending);
     RUN_TEST(test_mtimecmp_64bit_write);
